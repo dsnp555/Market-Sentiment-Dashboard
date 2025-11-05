@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enhanced Market Sentiment Dashboard</title>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+    <!-- Chart.js Date Adapter -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <!-- Word Cloud -->
+    <script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.min.js"></script>
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel='stylesheet' href='styles.css'>
+    
+    <style>
+        .sentiment-card {
+            background: linear-gradient(135deg, rgba(139, 69, 19, 0.2) 0%, rgba(210, 105, 30, 0.1) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(210, 105, 30, 0.3);
+            border-radius: 15px;
+            transition: all 0.3s ease;
+        }
+        
+        .sentiment-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(210, 105, 30, 0.2);
+            border-color: rgba(255, 140, 0, 0.5);
+        }
+        
+        .rating-stars {
+            color: #ffd700;
+            font-size: 1.5rem;
+        }
+        
+        .metric-card {
+            background: linear-gradient(135deg, rgba(210, 105, 30, 0.15) 0%, rgba(255, 140, 0, 0.1) 100%);
+            border: 1px solid rgba(210, 105, 30, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 10px 0;
+            transition: all 0.3s ease;
+        }
+        
+        .metric-card:hover {
+            border-color: rgba(255, 140, 0, 0.5);
+            transform: scale(1.02);
+        }
+        
+        .recommendation-badge {
+            font-size: 1.2rem;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+        }
+        
+        .buy-recommendation {
+            background: linear-gradient(135deg, #228b22, #32cd32);
+            color: white;
+            box-shadow: 0 4px 15px rgba(34, 139, 34, 0.3);
+        }
+        
+        .sell-recommendation {
+            background: linear-gradient(135deg, #b22222, #dc143c);
+            color: white;
+            box-shadow: 0 4px 15px rgba(178, 34, 34, 0.3);
+        }
+        
+        .hold-recommendation {
+            background: linear-gradient(135deg, #ff8c00, #ffa500);
+            color: white;
+            box-shadow: 0 4px 15px rgba(255, 140, 0, 0.3);
+        }
+        
+        .period-selector {
+            background: rgba(210, 105, 30, 0.2);
+            border: 1px solid rgba(210, 105, 30, 0.4);
+            border-radius: 25px;
+            padding: 5px;
+        }
+        
+        .period-btn {
+            background: transparent;
+            border: none;
+            color: #f5deb3;
+            padding: 8px 16px;
+            border-radius: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .period-btn.active {
+            background: linear-gradient(135deg, #d2691e, #ff8c00);
+            color: white;
+            box-shadow: 0 2px 10px rgba(210, 105, 30, 0.3);
+        }
+        
+        .period-btn:hover {
+            background: rgba(210, 105, 30, 0.3);
+            color: white;
+        }
+        
+        .wordcloud-container {
+            background: linear-gradient(135deg, rgba(139, 69, 19, 0.3) 0%, rgba(62, 39, 35, 0.4) 100%);
+            border: 1px solid rgba(210, 105, 30, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 300px;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+        
+        .chart-container canvas {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Enhanced Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <div class="navbar-brand">
+                <i class="fas fa-chart-line me-2"></i>
+                <span>Enhanced Market Sentiment Dashboard</span>
+            </div>
+            
+            <div class="navbar-nav ms-auto">
+                <div class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-cog"></i> Settings
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#"><i class="fas fa-palette"></i> Theme</a></li>
+                        <li><a class="dropdown-item" href="#"><i class="fas fa-bell"></i> Notifications</a></li>
+                        <li><a class="dropdown-item" href="#"><i class="fas fa-download"></i> Export Data</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-3" style="height: calc(100vh - 80px); overflow-y: auto;">
+        <div class="row h-100">
+            <!-- Sidebar -->
+            <div class="col-lg-3 col-md-4" style="height: 100%; overflow-y: auto;">
+                <div class="bg-darker p-3 rounded sticky-top">
+                    <h5 class="text-light mb-3"><i class="fas fa-search me-2"></i>Select Security</h5>
+                    
+                    <!-- Search Box -->
+                    <div class="mb-3">
+                        <input type="text" class="form-control" id="securitySearch" placeholder="Search securities..." 
+                               style="background: rgba(210, 105, 30, 0.1); border: 1px solid rgba(210, 105, 30, 0.3); color: #f5deb3;">
+                    </div>
+                    
+                    <!-- Securities List -->
+                    <div class="nav flex-column nav-pills" id="securities-list" role="tablist" style="max-height: calc(100vh - 200px); overflow-y: auto;">
+                        {{ buttons | safe }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Dashboard -->
+            <div class="col-lg-9 col-md-8" style="height: 100%; overflow-y: auto;">
+                <div class="tab-content" id="dashboard-content">
+                    <!-- Welcome Screen -->
+                    <div class="tab-pane fade show active" id="welcome-pane">
+                        <div class="text-center text-light py-5">
+                            <i class="fas fa-chart-line fa-5x mb-4" style="color: #667eea;"></i>
+                            <h2>Welcome to Enhanced Market Sentiment Dashboard</h2>
+                            <p class="lead">Select a security from the sidebar to view comprehensive sentiment analysis</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Enhanced Security Dashboard -->
+                    {{ enhanced_panes | safe }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Debug function
+        function debugCharts() {
+            console.log('Chart.js loaded:', typeof Chart !== 'undefined');
+            console.log('WordCloud loaded:', typeof WordCloud !== 'undefined');
+            
+            // Test chart creation
+            setTimeout(() => {
+                const testCanvas = document.querySelector('canvas');
+                if (testCanvas && typeof Chart !== 'undefined') {
+                    console.log('Creating test chart on:', testCanvas.id);
+                    try {
+                        new Chart(testCanvas, {
+                            type: 'line',
+                            data: {
+                                labels: ['Jan', 'Feb', 'Mar'],
+                                datasets: [{
+                                    label: 'Test',
+                                    data: [1, 2, 3],
+                                    borderColor: '#d2691e'
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false
+                            }
+                        });
+                        console.log('Test chart created successfully');
+                    } catch (error) {
+                        console.error('Chart creation failed:', error);
+                    }
+                }
+            }, 2000);
+        }
+        
+        // Call debug on page load
+        document.addEventListener('DOMContentLoaded', debugCharts);
+        
+        // Enhanced dashboard functionality
+        {{ enhanced_scripts | safe }}
+        
+        // Period selector functionality
+        function changePeriod(period, ticker) {
+            // Remove active class from all buttons
+            document.querySelectorAll(`#period-selector-${ticker} .period-btn`).forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Add active class to clicked button
+            event.target.classList.add('active');
+            
+            // Update charts and data based on period
+            updateDashboardData(ticker, period);
+        }
+        
+        // Search functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('securitySearch');
+            if (searchInput) {
+                searchInput.addEventListener('input', function(e) {
+                    const searchTerm = e.target.value.toLowerCase();
+                    const securities = document.querySelectorAll('#securities-list .nav-link');
+                    
+                    console.log('Searching for:', searchTerm);
+                    console.log('Found securities:', securities.length);
+                    
+                    securities.forEach(security => {
+                        const text = security.textContent.toLowerCase();
+                        console.log('Security text:', text);
+                        if (text.includes(searchTerm)) {
+                            security.style.display = 'block';
+                        } else {
+                            security.style.display = 'none';
+                        }
+                    });
+                });
+            }
+        });
+        
+        // Show enhanced pane
+        function showEnhancedPane(ticker) {
+            // Hide welcome pane
+            document.getElementById('welcome-pane').classList.remove('show', 'active');
+            
+            // Show selected pane
+            const targetPane = document.getElementById(`enhanced-pane-${ticker}`);
+            if (targetPane) {
+                // Hide all other panes
+                document.querySelectorAll('.tab-pane').forEach(pane => {
+                    pane.classList.remove('show', 'active');
+                });
+                
+                // Show target pane
+                targetPane.classList.add('show', 'active');
+            }
+        }
+        
+        // Update dashboard data
+        function updateDashboardData(ticker, period) {
+            // This would typically make an API call to get data for the selected period
+            console.log(`Updating data for ${ticker} with period ${period}`);
+            
+            // Update sentiment trend chart
+            updateSentimentTrendChart(ticker, period);
+            
+            // Update word cloud
+            updateWordCloud(ticker, period);
+            
+            // Update news sources
+            updateNewsSources(ticker, period);
+        }
+        
+        // Sentiment trend chart
+        function updateSentimentTrendChart(ticker, period) {
+            // Implementation for updating sentiment trend chart
+        }
+        
+        // Word cloud update
+        function updateWordCloud(ticker, period) {
+            // Implementation for updating word cloud
+        }
+        
+        // News sources update
+        function updateNewsSources(ticker, period) {
+            // Implementation for updating news sources
+        }
+    </script>
+</body>
+</html>

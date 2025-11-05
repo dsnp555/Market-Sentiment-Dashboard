@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Dashboard</title>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <style>
+        body {
+            background: linear-gradient(135deg, #2c1810 0%, #8b4513 25%, #d2691e 75%, #f4a460 100%);
+            min-height: 100vh;
+            color: #f5deb3;
+        }
+        
+        .chart-container {
+            background: rgba(139, 69, 19, 0.2);
+            border: 1px solid rgba(210, 105, 30, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px;
+            height: 400px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container-fluid mt-3">
+        <h2 class="text-center mb-4">Chart Test Dashboard</h2>
+        
+        <div class="row">
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h5>Test Line Chart</h5>
+                    <canvas id="test-line-chart"></canvas>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h5>Test Doughnut Chart</h5>
+                    <canvas id="test-doughnut-chart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-md-4">
+                <div class="chart-container">
+                    <h5>Test Bar Chart</h5>
+                    <canvas id="test-bar-chart"></canvas>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="chart-container">
+                    <h5>Test Radar Chart</h5>
+                    <canvas id="test-radar-chart"></canvas>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="chart-container">
+                    <h5>Test Scatter Chart</h5>
+                    <canvas id="test-scatter-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM loaded');
+            console.log('Chart.js available:', typeof Chart !== 'undefined');
+            
+            if (typeof Chart === 'undefined') {
+                alert('Chart.js not loaded!');
+                return;
+            }
+            
+            // Set default colors
+            Chart.defaults.color = '#f5deb3';
+            Chart.defaults.borderColor = 'rgba(210, 105, 30, 0.2)';
+            
+            // Test Line Chart
+            try {
+                new Chart(document.getElementById('test-line-chart'), {
+                    type: 'line',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May'],
+                        datasets: [{
+                            label: 'Sentiment Trend',
+                            data: [3.2, 3.5, 3.1, 3.8, 4.0],
+                            borderColor: '#d2691e',
+                            backgroundColor: 'rgba(210, 105, 30, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                });
+                console.log('Line chart created');
+            } catch (error) {
+                console.error('Line chart error:', error);
+            }
+            
+            // Test Doughnut Chart
+            try {
+                new Chart(document.getElementById('test-doughnut-chart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Reuters', 'Bloomberg', 'Yahoo', 'Others'],
+                        datasets: [{
+                            data: [30, 25, 20, 25],
+                            backgroundColor: ['#d2691e', '#ff8c00', '#ffa500', '#daa520']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                });
+                console.log('Doughnut chart created');
+            } catch (error) {
+                console.error('Doughnut chart error:', error);
+            }
+            
+            // Test Bar Chart
+            try {
+                new Chart(document.getElementById('test-bar-chart'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Twitter', 'Reddit', 'LinkedIn'],
+                        datasets: [{
+                            label: 'Positive',
+                            data: [120, 80, 60],
+                            backgroundColor: '#228b22'
+                        }, {
+                            label: 'Negative',
+                            data: [40, 30, 20],
+                            backgroundColor: '#b22222'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                });
+                console.log('Bar chart created');
+            } catch (error) {
+                console.error('Bar chart error:', error);
+            }
+            
+            // Test Radar Chart
+            try {
+                new Chart(document.getElementById('test-radar-chart'), {
+                    type: 'radar',
+                    data: {
+                        labels: ['GDP', 'Inflation', 'Interest', 'Employment'],
+                        datasets: [{
+                            label: 'Impact',
+                            data: [3, 4, 2, 3.5],
+                            borderColor: '#ff8c00',
+                            backgroundColor: 'rgba(255, 140, 0, 0.2)'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            r: {
+                                beginAtZero: true,
+                                max: 5
+                            }
+                        }
+                    }
+                });
+                console.log('Radar chart created');
+            } catch (error) {
+                console.error('Radar chart error:', error);
+            }
+            
+            // Test Scatter Chart
+            try {
+                new Chart(document.getElementById('test-scatter-chart'), {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'Volume vs Sentiment',
+                            data: [
+                                {x: 1000000, y: 3.2},
+                                {x: 1500000, y: 3.8},
+                                {x: 800000, y: 2.9},
+                                {x: 2000000, y: 4.1}
+                            ],
+                            backgroundColor: '#d2691e'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                });
+                console.log('Scatter chart created');
+            } catch (error) {
+                console.error('Scatter chart error:', error);
+            }
+        });
+    </script>
+</body>
+</html>

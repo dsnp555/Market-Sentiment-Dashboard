@@ -1,0 +1,2009 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Working Market Sentiment Dashboard</title>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+    <!-- Word Cloud -->
+    <script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.min.js"></script>
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            background: linear-gradient(135deg, #2c1810 0%, #8b4513 25%, #d2691e 75%, #f4a460 100%);
+            min-height: 100vh;
+            color: #f5deb3;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .dashboard-card {
+            background: linear-gradient(135deg, rgba(139, 69, 19, 0.2) 0%, rgba(210, 105, 30, 0.1) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(210, 105, 30, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 10px 0;
+            transition: all 0.3s ease;
+        }
+
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(210, 105, 30, 0.2);
+            border-color: rgba(255, 140, 0, 0.5);
+        }
+
+        .sidebar {
+            background: linear-gradient(135deg, #3e2723 0%, #5d4037 100%);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            height: calc(100vh - 40px);
+            overflow-y: auto;
+        }
+
+        .stock-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(210, 105, 30, 0.3);
+            color: #f5deb3;
+            padding: 15px;
+            margin: 5px 0;
+            border-radius: 10px;
+            width: 100%;
+            text-align: left;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .stock-btn:hover,
+        .stock-btn.active {
+            background: linear-gradient(135deg, #d2691e 0%, #ff8c00 100%);
+            color: white;
+            transform: translateX(5px);
+        }
+
+        .metric-box {
+            background: linear-gradient(135deg, rgba(210, 105, 30, 0.15) 0%, rgba(255, 140, 0, 0.1) 100%);
+            border: 1px solid rgba(210, 105, 30, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        .chart-container {
+            height: 400px;
+            position: relative;
+        }
+
+        .small-chart-container {
+            height: 250px;
+            position: relative;
+        }
+
+        .wordcloud-container {
+            background: linear-gradient(135deg, rgba(139, 69, 19, 0.3) 0%, rgba(62, 39, 35, 0.4) 100%);
+            border: 1px solid rgba(210, 105, 30, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            height: 300px;
+            position: relative;
+        }
+
+        .news-tabs .nav-link {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(210, 105, 30, 0.3);
+            color: #f5deb3;
+            margin-right: 5px;
+        }
+
+        .news-tabs .nav-link.active {
+            background: linear-gradient(135deg, #d2691e 0%, #ff8c00 100%);
+            color: white;
+            border-color: #ff8c00;
+        }
+
+        .news-article {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(210, 105, 30, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            transition: all 0.3s ease;
+        }
+
+        .news-article:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(210, 105, 30, 0.4);
+        }
+
+        .recommendation-badge {
+            font-size: 1.2rem;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+            display: inline-block;
+        }
+
+        .buy-badge {
+            background: linear-gradient(135deg, #228b22, #32cd32);
+            color: white;
+        }
+
+        .sell-badge {
+            background: linear-gradient(135deg, #b22222, #dc143c);
+            color: white;
+        }
+
+        .hold-badge {
+            background: linear-gradient(135deg, #ff8c00, #ffa500);
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Header -->
+    <nav class="navbar navbar-dark" style="background: linear-gradient(135deg, #8b4513 0%, #d2691e 100%);">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">
+                <i class="fas fa-chart-line me-2"></i>
+                Working Market Sentiment Dashboard
+            </span>
+            <span class="text-light">
+                <i class="fas fa-circle text-success me-1"></i>
+                Live Data
+            </span>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-3">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3">
+                <div class="sidebar">
+                    <h5 class="mb-3">
+                        <i class="fas fa-search me-2"></i>
+                        Select Stock
+                    </h5>
+
+                    <input type="text" class="form-control mb-3" id="searchInput" placeholder="Search stocks..."
+                        style="background: rgba(210, 105, 30, 0.1); border: 1px solid rgba(210, 105, 30, 0.3); color: #f5deb3;">
+
+                    <div id="stocksList">
+                        <button class="stock-btn active" onclick="selectStock('AAPL', 'Apple Inc.', 175.50, 174.20)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">AAPL</div>
+                                    <div class="small">Apple Inc.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$175.50</div>
+                                    <div class="small text-success">+0.75%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('MSFT', 'Microsoft Corp.', 338.25, 336.80)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">MSFT</div>
+                                    <div class="small">Microsoft Corp.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$338.25</div>
+                                    <div class="small text-success">+0.43%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('GOOG', 'Alphabet Inc.', 2650.75, 2645.30)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">GOOG</div>
+                                    <div class="small">Alphabet Inc.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$2650.75</div>
+                                    <div class="small text-success">+0.21%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('TSLA', 'Tesla Inc.', 248.50, 251.20)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">TSLA</div>
+                                    <div class="small">Tesla Inc.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$248.50</div>
+                                    <div class="small text-danger">-1.07%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('TTM', 'Tata Motors ADR', 28.45, 28.10)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">TTM</div>
+                                    <div class="small">Tata Motors ADR</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$28.45</div>
+                                    <div class="small text-success">+1.25%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('INFY', 'Infosys Ltd.', 18.75, 18.60)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">INFY</div>
+                                    <div class="small">Infosys Ltd.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$18.75</div>
+                                    <div class="small text-success">+0.81%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <!-- More US Stocks -->
+                        <button class="stock-btn" onclick="selectStock('AMZN', 'Amazon Inc.', 145.30, 143.80)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">AMZN</div>
+                                    <div class="small">Amazon Inc.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$145.30</div>
+                                    <div class="small text-success">+1.04%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('NVDA', 'NVIDIA Corp.', 485.20, 478.90)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">NVDA</div>
+                                    <div class="small">NVIDIA Corp.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$485.20</div>
+                                    <div class="small text-success">+1.32%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('META', 'Meta Platforms', 325.75, 322.40)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">META</div>
+                                    <div class="small">Meta Platforms</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$325.75</div>
+                                    <div class="small text-success">+1.04%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('NFLX', 'Netflix Inc.', 445.60, 441.20)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">NFLX</div>
+                                    <div class="small">Netflix Inc.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$445.60</div>
+                                    <div class="small text-success">+1.00%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn"
+                            onclick="selectStock('AMD', 'Advanced Micro Devices', 142.85, 140.30)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">AMD</div>
+                                    <div class="small">Advanced Micro Devices</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$142.85</div>
+                                    <div class="small text-success">+1.82%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('CRM', 'Salesforce Inc.', 265.40, 262.10)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">CRM</div>
+                                    <div class="small">Salesforce Inc.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$265.40</div>
+                                    <div class="small text-success">+1.26%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('ORCL', 'Oracle Corp.', 118.75, 117.20)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">ORCL</div>
+                                    <div class="small">Oracle Corp.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$118.75</div>
+                                    <div class="small text-success">+1.32%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <!-- Indian Stocks (US-listed ADRs) -->
+                        <button class="stock-btn" onclick="selectStock('WIT', 'Wipro Ltd.', 5.85, 5.78)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">WIT</div>
+                                    <div class="small">Wipro Ltd.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$5.85</div>
+                                    <div class="small text-success">+1.21%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('HDB', 'HDFC Bank ADR', 62.40, 61.80)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">HDB</div>
+                                    <div class="small">HDFC Bank ADR</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$62.40</div>
+                                    <div class="small text-success">+0.97%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('IBN', 'ICICI Bank ADR', 25.30, 24.95)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">IBN</div>
+                                    <div class="small">ICICI Bank ADR</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$25.30</div>
+                                    <div class="small text-success">+1.40%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('RDY', 'Dr Reddys Labs ADR', 68.90, 67.50)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">RDY</div>
+                                    <div class="small">Dr Reddys Labs ADR</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$68.90</div>
+                                    <div class="small text-success">+2.07%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('VEDL', 'Vedanta Ltd ADR', 14.25, 13.95)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">VEDL</div>
+                                    <div class="small">Vedanta Ltd ADR</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$14.25</div>
+                                    <div class="small text-success">+2.15%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('MMYT', 'MakeMyTrip Ltd', 78.50, 76.80)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">MMYT</div>
+                                    <div class="small">MakeMyTrip Ltd</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$78.50</div>
+                                    <div class="small text-success">+2.21%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('SIFY', 'Sify Technologies', 0.85, 0.82)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">SIFY</div>
+                                    <div class="small">Sify Technologies</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$0.85</div>
+                                    <div class="small text-success">+3.66%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <!-- More US Tech Stocks -->
+                        <button class="stock-btn" onclick="selectStock('ADBE', 'Adobe Inc.', 485.30, 481.20)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">ADBE</div>
+                                    <div class="small">Adobe Inc.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$485.30</div>
+                                    <div class="small text-success">+0.85%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('INTC', 'Intel Corp.', 23.45, 23.10)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">INTC</div>
+                                    <div class="small">Intel Corp.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$23.45</div>
+                                    <div class="small text-success">+1.52%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('PYPL', 'PayPal Holdings', 62.85, 61.40)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">PYPL</div>
+                                    <div class="small">PayPal Holdings</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$62.85</div>
+                                    <div class="small text-success">+2.36%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('UBER', 'Uber Technologies', 68.20, 66.90)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">UBER</div>
+                                    <div class="small">Uber Technologies</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$68.20</div>
+                                    <div class="small text-success">+1.94%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <!-- More Popular Stocks -->
+                        <button class="stock-btn" onclick="selectStock('SPOT', 'Spotify Technology', 185.40, 182.30)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">SPOT</div>
+                                    <div class="small">Spotify Technology</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$185.40</div>
+                                    <div class="small text-success">+1.70%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('BABA', 'Alibaba Group', 88.50, 86.90)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">BABA</div>
+                                    <div class="small">Alibaba Group</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$88.50</div>
+                                    <div class="small text-success">+1.84%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('SHOP', 'Shopify Inc.', 72.80, 71.20)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">SHOP</div>
+                                    <div class="small">Shopify Inc.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$72.80</div>
+                                    <div class="small text-success">+2.25%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('COIN', 'Coinbase Global', 158.90, 155.40)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">COIN</div>
+                                    <div class="small">Coinbase Global</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$158.90</div>
+                                    <div class="small text-success">+2.25%</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button class="stock-btn" onclick="selectStock('SQ', 'Block Inc.', 68.75, 67.10)">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold">SQ</div>
+                                    <div class="small">Block Inc.</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">$68.75</div>
+                                    <div class="small text-success">+2.46%</div>
+                                </div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Dashboard -->
+            <div class="col-md-9">
+                <!-- Stock Header -->
+                <div class="dashboard-card">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <h2 id="stockName">Apple Inc. (AAPL)</h2>
+                            <div class="d-flex align-items-center">
+                                <span class="h3 me-3" id="stockPrice">$175.50</span>
+                                <span class="badge bg-success" id="stockChange">+$1.30 (+0.75%)</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <div class="text-warning mb-2" style="font-size: 1.5rem;">
+                                ★★★★☆
+                            </div>
+                            <div>Overall Sentiment: 4.2/5</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Metrics Row -->
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="metric-box">
+                            <i class="fas fa-star fa-2x mb-2" style="color: #ffd700;"></i>
+                            <h4 id="overallSentiment">4.2/5</h4>
+                            <p class="mb-0">Overall Sentiment</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-box">
+                            <i class="fas fa-share-alt fa-2x mb-2" style="color: #17a2b8;"></i>
+                            <h4 id="socialSentiment">3.8/5</h4>
+                            <p class="mb-0">Social Media</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-box">
+                            <i class="fas fa-newspaper fa-2x mb-2" style="color: #28a745;"></i>
+                            <h4 id="newsSentiment">4.1/5</h4>
+                            <p class="mb-0">News Sentiment</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-box">
+                            <i class="fas fa-chart-line fa-2x mb-2" style="color: #dc3545;"></i>
+                            <h4 id="economicSentiment">3.9/5</h4>
+                            <p class="mb-0">Economic Events</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div class="row">
+                    <!-- Sentiment Trend -->
+                    <div class="col-md-8">
+                        <div class="dashboard-card">
+                            <h5 class="mb-3">
+                                <i class="fas fa-chart-area me-2"></i>
+                                Sentiment Trend Analysis
+                            </h5>
+                            <div class="chart-container">
+                                <canvas id="sentimentTrendChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AI Recommendation -->
+                    <div class="col-md-4">
+                        <div class="dashboard-card">
+                            <h5 class="mb-3">
+                                <i class="fas fa-robot me-2"></i>
+                                AI Recommendation
+                            </h5>
+                            <div class="text-center">
+                                <div class="recommendation-badge buy-badge mb-3" id="recommendation">
+                                    BUY
+                                </div>
+                                <div class="mb-2">
+                                    <strong>Confidence:</strong> <span id="confidence">85%</span>
+                                </div>
+                                <p class="small" id="reasoning">
+                                    Strong positive sentiment trends indicate favorable market conditions for this
+                                    security.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Additional Charts Row -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="dashboard-card">
+                            <h5 class="mb-3">
+                                <i class="fas fa-rss me-2"></i>
+                                News Sources Analysis
+                            </h5>
+                            <div class="chart-container">
+                                <canvas id="newsSourcesChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="dashboard-card">
+                            <h5 class="mb-3">
+                                <i class="fas fa-cloud me-2"></i>
+                                Sentiment Word Cloud
+                            </h5>
+                            <div class="wordcloud-container" id="wordCloudContainer">
+                                <!-- Word cloud will be generated here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Additional Analytics Row -->
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="dashboard-card">
+                            <h5 class="mb-3">
+                                <i class="fab fa-twitter me-2"></i>
+                                Social Media Breakdown
+                            </h5>
+                            <div class="small-chart-container">
+                                <canvas id="socialMediaChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="dashboard-card">
+                            <h5 class="mb-3">
+                                <i class="fas fa-globe me-2"></i>
+                                Economic Events Impact
+                            </h5>
+                            <div class="small-chart-container">
+                                <canvas id="economicEventsChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="dashboard-card">
+                            <h5 class="mb-3">
+                                <i class="fas fa-balance-scale me-2"></i>
+                                Volume vs Sentiment
+                            </h5>
+                            <div class="small-chart-container">
+                                <canvas id="volumeSentimentChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent News & Analysis -->
+                <div class="row">
+                    <div class="col-12">
+                        <div class="dashboard-card">
+                            <h5 class="mb-3">
+                                <i class="fas fa-newspaper me-2"></i>
+                                Recent News & Analysis
+                            </h5>
+
+                            <!-- News Tabs -->
+                            <ul class="nav nav-pills news-tabs mb-3" id="newsTabs">
+                                <li class="nav-item">
+                                    <button class="nav-link active" onclick="showNewsTab('allNews')" type="button">
+                                        All News (<span id="allNewsCount">12</span>)
+                                    </button>
+                                </li>
+                                <li class="nav-item">
+                                    <button class="nav-link" onclick="showNewsTab('positiveNews')" type="button">
+                                        Positive (<span id="positiveNewsCount">8</span>)
+                                    </button>
+                                </li>
+                                <li class="nav-item">
+                                    <button class="nav-link" onclick="showNewsTab('negativeNews')" type="button">
+                                        Negative (<span id="negativeNewsCount">4</span>)
+                                    </button>
+                                </li>
+                                <li class="nav-item">
+                                    <button class="nav-link" onclick="showNewsTab('aiAnalysis')" type="button">
+                                        AI Analysis
+                                    </button>
+                                </li>
+                            </ul>
+
+                            <!-- News Content -->
+                            <div class="tab-content" id="newsContent">
+                                <div class="tab-pane fade show active" id="allNews">
+                                    <div id="allNewsContainer">
+                                        <!-- All news articles will be loaded here -->
+                                    </div>
+                                </div>
+
+                                <div class="tab-pane fade" id="positiveNews">
+                                    <div id="positiveNewsContainer">
+                                        <!-- Positive news articles will be loaded here -->
+                                    </div>
+                                </div>
+
+                                <div class="tab-pane fade" id="negativeNews">
+                                    <div id="negativeNewsContainer">
+                                        <!-- Negative news articles will be loaded here -->
+                                    </div>
+                                </div>
+
+                                <div class="tab-pane fade" id="aiAnalysis">
+                                    <div class="p-4">
+                                        <div class="mb-4">
+                                            <h5 class="text-light mb-3">
+                                                <i class="fas fa-robot me-2"></i>
+                                                AI-Generated Market Analysis
+                                            </h5>
+                                            <div class="p-3 rounded"
+                                                style="background: rgba(210, 105, 30, 0.1); border: 1px solid rgba(210, 105, 30, 0.3);">
+                                                <p class="text-light mb-0" id="aiAnalysisText">
+                                                    Based on comprehensive sentiment analysis, Apple Inc. shows strong
+                                                    positive market sentiment across multiple indicators. Social media
+                                                    discussions are overwhelmingly bullish, news coverage is favorable,
+                                                    and economic factors support continued growth.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-4">
+                                            <h6 class="text-light mb-3">
+                                                <i class="fas fa-list-ul me-2"></i>
+                                                Key Factors Identified
+                                            </h6>
+                                            <ul class="text-light" id="keyFactorsList"
+                                                style="list-style-type: none; padding-left: 0;">
+                                                <li class="mb-2"><i
+                                                        class="fas fa-check-circle text-success me-2"></i>Market
+                                                    sentiment trending upward</li>
+                                                <li class="mb-2"><i
+                                                        class="fas fa-check-circle text-success me-2"></i>Social media
+                                                    engagement increasing</li>
+                                                <li class="mb-2"><i
+                                                        class="fas fa-check-circle text-success me-2"></i>News coverage
+                                                    sentiment positive</li>
+                                                <li class="mb-2"><i
+                                                        class="fas fa-check-circle text-success me-2"></i>Economic
+                                                    environment supportive</li>
+                                            </ul>
+                                        </div>
+
+                                        <div class="mb-4">
+                                            <h6 class="text-light mb-3">
+                                                <i class="fas fa-shield-alt me-2"></i>
+                                                Risk Assessment
+                                            </h6>
+                                            <div class="mb-2">
+                                                <div class="d-flex justify-content-between mb-1">
+                                                    <span class="text-light">Risk Level</span>
+                                                    <span class="text-light" id="riskPercentage">25%</span>
+                                                </div>
+                                                <div class="progress" style="height: 10px;">
+                                                    <div class="progress-bar bg-success" style="width: 25%"
+                                                        id="riskProgressBar"></div>
+                                                </div>
+                                            </div>
+                                            <p class="text-muted mb-0" id="riskDescription">
+                                                Low risk - Strong positive indicators across all metrics
+                                            </p>
+                                        </div>
+
+                                        <div class="text-center">
+                                            <small class="text-muted">
+                                                <i class="fas fa-info-circle me-1"></i>
+                                                Analysis updated in real-time based on market sentiment data
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Stock data with comprehensive information
+        const stockData = {
+            'AAPL': {
+                name: 'Apple Inc.',
+                price: 175.50,
+                previousClose: 174.20,
+                overallSentiment: 4.2,
+                socialSentiment: 3.8,
+                newsSentiment: 4.1,
+                economicSentiment: 3.9,
+                recommendation: 'BUY',
+                confidence: 85,
+                reasoning: 'Strong positive sentiment trends indicate favorable market conditions for this security.',
+                wordCloud: [
+                    ['innovation', 60], ['growth', 55], ['iPhone', 50], ['bullish', 45], ['strong', 40],
+                    ['revenue', 38], ['profit', 35], ['buy', 32], ['positive', 30], ['earnings', 28],
+                    ['technology', 25], ['market', 22], ['leader', 20], ['services', 18], ['ecosystem', 15]
+                ],
+                socialMedia: {
+                    twitter: { positive: 150, negative: 45 },
+                    reddit: { positive: 120, negative: 35 },
+                    linkedin: { positive: 80, negative: 20 },
+                    facebook: { positive: 60, negative: 25 }
+                },
+                economicImpact: [4.2, 3.8, 3.5, 4.0, 3.7], // GDP, Inflation, Interest, Employment, Volatility
+                volumeSentiment: [
+                    { x: 1200000, y: 4.1 }, { x: 1800000, y: 4.3 }, { x: 950000, y: 3.8 },
+                    { x: 2100000, y: 4.5 }, { x: 1600000, y: 4.0 }, { x: 1350000, y: 3.9 },
+                    { x: 2300000, y: 4.2 }, { x: 1750000, y: 4.1 }, { x: 1450000, y: 3.7 }
+                ]
+            },
+            'MSFT': {
+                name: 'Microsoft Corp.',
+                price: 338.25,
+                previousClose: 336.80,
+                overallSentiment: 4.0,
+                socialSentiment: 3.9,
+                newsSentiment: 4.2,
+                economicSentiment: 3.8,
+                recommendation: 'BUY',
+                confidence: 82,
+                reasoning: 'Consistent positive news coverage and strong social media sentiment support bullish outlook.',
+                wordCloud: [
+                    ['cloud', 65], ['azure', 58], ['enterprise', 52], ['AI', 48], ['growth', 45],
+                    ['bullish', 42], ['revenue', 40], ['strong', 38], ['buy', 35], ['positive', 32],
+                    ['productivity', 30], ['teams', 28], ['office', 25], ['windows', 22], ['gaming', 20]
+                ],
+                socialMedia: {
+                    twitter: { positive: 140, negative: 40 },
+                    reddit: { positive: 110, negative: 30 },
+                    linkedin: { positive: 95, negative: 15 },
+                    facebook: { positive: 70, negative: 20 }
+                },
+                economicImpact: [4.0, 3.9, 3.6, 4.1, 3.5],
+                volumeSentiment: [
+                    { x: 980000, y: 3.9 }, { x: 1450000, y: 4.2 }, { x: 1200000, y: 4.0 },
+                    { x: 1650000, y: 4.1 }, { x: 1100000, y: 3.8 }, { x: 1380000, y: 4.0 },
+                    { x: 1520000, y: 4.3 }, { x: 1250000, y: 3.9 }, { x: 1420000, y: 4.1 }
+                ]
+            },
+            'GOOG': {
+                name: 'Alphabet Inc.',
+                price: 2650.75,
+                previousClose: 2645.30,
+                overallSentiment: 3.7,
+                socialSentiment: 3.5,
+                newsSentiment: 3.8,
+                economicSentiment: 3.8,
+                recommendation: 'HOLD',
+                confidence: 75,
+                reasoning: 'Mixed sentiment signals suggest maintaining current position while monitoring developments.',
+                wordCloud: [
+                    ['search', 62], ['advertising', 55], ['AI', 50], ['youtube', 45], ['android', 42],
+                    ['mixed', 38], ['hold', 35], ['revenue', 32], ['competition', 30], ['regulation', 28],
+                    ['cloud', 25], ['alphabet', 22], ['innovation', 20], ['data', 18], ['privacy', 15]
+                ],
+                socialMedia: {
+                    twitter: { positive: 100, negative: 60 },
+                    reddit: { positive: 85, negative: 45 },
+                    linkedin: { positive: 70, negative: 30 },
+                    facebook: { positive: 55, negative: 35 }
+                },
+                economicImpact: [3.8, 3.6, 3.7, 3.9, 3.8],
+                volumeSentiment: [
+                    { x: 850000, y: 3.6 }, { x: 1200000, y: 3.8 }, { x: 950000, y: 3.5 },
+                    { x: 1400000, y: 3.9 }, { x: 1050000, y: 3.7 }, { x: 1150000, y: 3.6 },
+                    { x: 1300000, y: 3.8 }, { x: 1100000, y: 3.7 }, { x: 1250000, y: 3.8 }
+                ]
+            },
+            'TSLA': {
+                name: 'Tesla Inc.',
+                price: 248.50,
+                previousClose: 251.20,
+                overallSentiment: 3.2,
+                socialSentiment: 3.0,
+                newsSentiment: 3.1,
+                economicSentiment: 3.5,
+                recommendation: 'HOLD',
+                confidence: 68,
+                reasoning: 'Volatile sentiment patterns require careful monitoring before making investment decisions.',
+                wordCloud: [
+                    ['electric', 58], ['volatile', 52], ['musk', 48], ['EV', 45], ['autopilot', 40],
+                    ['production', 38], ['delivery', 35], ['battery', 32], ['charging', 30], ['model', 28],
+                    ['competition', 25], ['china', 22], ['gigafactory', 20], ['robotaxi', 18], ['energy', 15]
+                ],
+                socialMedia: {
+                    twitter: { positive: 90, negative: 70 },
+                    reddit: { positive: 75, negative: 55 },
+                    linkedin: { positive: 50, negative: 40 },
+                    facebook: { positive: 45, negative: 50 }
+                },
+                economicImpact: [3.2, 3.4, 3.6, 3.1, 4.2],
+                volumeSentiment: [
+                    { x: 1800000, y: 3.0 }, { x: 2200000, y: 3.4 }, { x: 1600000, y: 2.9 },
+                    { x: 2500000, y: 3.5 }, { x: 1900000, y: 3.2 }, { x: 2100000, y: 3.1 },
+                    { x: 2400000, y: 3.3 }, { x: 2000000, y: 3.0 }, { x: 2300000, y: 3.2 }
+                ]
+            },
+            'TTM': {
+                name: 'Tata Motors ADR',
+                price: 28.45,
+                previousClose: 28.10,
+                overallSentiment: 3.6,
+                socialSentiment: 3.4,
+                newsSentiment: 3.7,
+                economicSentiment: 3.7,
+                recommendation: 'BUY',
+                confidence: 78,
+                reasoning: 'Emerging market recovery and positive industry trends support investment thesis.',
+                wordCloud: [
+                    ['tata', 55], ['motors', 50], ['electric', 45], ['india', 42], ['JLR', 38],
+                    ['recovery', 35], ['emerging', 32], ['jaguar', 30], ['landrover', 28], ['EV', 25],
+                    ['market', 22], ['growth', 20], ['automotive', 18], ['buy', 15], ['expansion', 12]
+                ],
+                socialMedia: {
+                    twitter: { positive: 85, negative: 35 },
+                    reddit: { positive: 65, negative: 25 },
+                    linkedin: { positive: 75, negative: 20 },
+                    facebook: { positive: 55, negative: 30 }
+                },
+                economicImpact: [3.7, 3.5, 3.8, 3.6, 3.9],
+                volumeSentiment: [
+                    { x: 450000, y: 3.5 }, { x: 620000, y: 3.7 }, { x: 380000, y: 3.4 },
+                    { x: 750000, y: 3.8 }, { x: 520000, y: 3.6 }, { x: 480000, y: 3.5 },
+                    { x: 680000, y: 3.7 }, { x: 550000, y: 3.6 }, { x: 600000, y: 3.7 }
+                ]
+            },
+            'INFY': {
+                name: 'Infosys Ltd.',
+                price: 18.75,
+                previousClose: 18.60,
+                overallSentiment: 3.9,
+                socialSentiment: 3.7,
+                newsSentiment: 4.0,
+                economicSentiment: 3.9,
+                recommendation: 'BUY',
+                confidence: 80,
+                reasoning: 'Strong IT sector fundamentals and positive earnings outlook drive recommendation.',
+                wordCloud: [
+                    ['infosys', 60], ['IT', 55], ['services', 50], ['digital', 45], ['transformation', 40],
+                    ['consulting', 38], ['technology', 35], ['outsourcing', 32], ['cloud', 30], ['AI', 28],
+                    ['strong', 25], ['growth', 22], ['buy', 20], ['earnings', 18], ['revenue', 15]
+                ],
+                socialMedia: {
+                    twitter: { positive: 110, negative: 30 },
+                    reddit: { positive: 90, negative: 25 },
+                    linkedin: { positive: 120, negative: 15 },
+                    facebook: { positive: 70, negative: 20 }
+                },
+                economicImpact: [3.9, 3.8, 3.7, 4.0, 3.6],
+                volumeSentiment: [
+                    { x: 320000, y: 3.8 }, { x: 480000, y: 4.0 }, { x: 280000, y: 3.7 },
+                    { x: 550000, y: 4.1 }, { x: 380000, y: 3.9 }, { x: 420000, y: 3.8 },
+                    { x: 500000, y: 4.0 }, { x: 360000, y: 3.8 }, { x: 460000, y: 3.9 }
+                ]
+            },
+            'AMZN': {
+                name: 'Amazon Inc.',
+                price: 145.30,
+                previousClose: 143.80,
+                overallSentiment: 4.1,
+                socialSentiment: 3.9,
+                newsSentiment: 4.2,
+                economicSentiment: 4.0,
+                recommendation: 'BUY',
+                confidence: 83,
+                reasoning: 'Strong e-commerce growth and cloud dominance support positive outlook.',
+                wordCloud: [
+                    ['amazon', 65], ['AWS', 58], ['ecommerce', 52], ['cloud', 48], ['prime', 45],
+                    ['logistics', 42], ['alexa', 38], ['delivery', 35], ['retail', 32], ['growth', 30],
+                    ['bezos', 28], ['marketplace', 25], ['streaming', 22], ['advertising', 20], ['innovation', 18]
+                ],
+                socialMedia: {
+                    twitter: { positive: 160, negative: 40 },
+                    reddit: { positive: 130, negative: 35 },
+                    linkedin: { positive: 95, negative: 20 },
+                    facebook: { positive: 75, negative: 25 }
+                },
+                economicImpact: [4.1, 3.8, 3.9, 4.2, 3.7],
+                volumeSentiment: [
+                    { x: 2800000, y: 4.0 }, { x: 3200000, y: 4.2 }, { x: 2500000, y: 3.9 },
+                    { x: 3500000, y: 4.3 }, { x: 2900000, y: 4.1 }, { x: 3100000, y: 4.0 },
+                    { x: 3300000, y: 4.2 }, { x: 2700000, y: 3.9 }, { x: 3000000, y: 4.1 }
+                ]
+            },
+            'NVDA': {
+                name: 'NVIDIA Corp.',
+                price: 485.20,
+                previousClose: 478.90,
+                overallSentiment: 4.5,
+                socialSentiment: 4.3,
+                newsSentiment: 4.6,
+                economicSentiment: 4.2,
+                recommendation: 'STRONG BUY',
+                confidence: 92,
+                reasoning: 'AI revolution and data center demand drive exceptional growth prospects.',
+                wordCloud: [
+                    ['AI', 70], ['GPU', 65], ['datacenter', 60], ['gaming', 55], ['cuda', 50],
+                    ['machine learning', 45], ['chips', 42], ['semiconductor', 38], ['jensen', 35], ['omniverse', 32],
+                    ['automotive', 30], ['metaverse', 28], ['RTX', 25], ['geforce', 22], ['breakthrough', 20]
+                ],
+                socialMedia: {
+                    twitter: { positive: 200, negative: 25 },
+                    reddit: { positive: 180, negative: 30 },
+                    linkedin: { positive: 140, negative: 15 },
+                    facebook: { positive: 90, negative: 20 }
+                },
+                economicImpact: [4.5, 4.0, 4.2, 4.3, 4.1],
+                volumeSentiment: [
+                    { x: 4500000, y: 4.4 }, { x: 5200000, y: 4.6 }, { x: 4100000, y: 4.2 },
+                    { x: 5800000, y: 4.7 }, { x: 4800000, y: 4.5 }, { x: 5000000, y: 4.4 },
+                    { x: 5400000, y: 4.6 }, { x: 4300000, y: 4.3 }, { x: 4900000, y: 4.5 }
+                ]
+            },
+            'META': {
+                name: 'Meta Platforms',
+                price: 325.75,
+                previousClose: 322.40,
+                overallSentiment: 3.8,
+                socialSentiment: 3.6,
+                newsSentiment: 3.9,
+                economicSentiment: 3.9,
+                recommendation: 'BUY',
+                confidence: 78,
+                reasoning: 'Metaverse investments and AI integration show long-term potential.',
+                wordCloud: [
+                    ['meta', 60], ['facebook', 55], ['metaverse', 50], ['VR', 45], ['instagram', 42],
+                    ['whatsapp', 38], ['advertising', 35], ['social', 32], ['zuckerberg', 30], ['reality labs', 28],
+                    ['AI', 25], ['threads', 22], ['oculus', 20], ['revenue', 18], ['users', 15]
+                ],
+                socialMedia: {
+                    twitter: { positive: 120, negative: 55 },
+                    reddit: { positive: 100, negative: 50 },
+                    linkedin: { positive: 85, negative: 30 },
+                    facebook: { positive: 95, negative: 40 }
+                },
+                economicImpact: [3.8, 3.7, 3.9, 3.8, 4.0],
+                volumeSentiment: [
+                    { x: 1800000, y: 3.7 }, { x: 2200000, y: 3.9 }, { x: 1600000, y: 3.6 },
+                    { x: 2500000, y: 4.0 }, { x: 1900000, y: 3.8 }, { x: 2100000, y: 3.8 },
+                    { x: 2300000, y: 3.9 }, { x: 1700000, y: 3.7 }, { x: 2000000, y: 3.8 }
+                ]
+            },
+            'NFLX': {
+                name: 'Netflix Inc.',
+                price: 445.60,
+                previousClose: 441.20,
+                overallSentiment: 3.9,
+                socialSentiment: 3.8,
+                newsSentiment: 4.0,
+                economicSentiment: 3.7,
+                recommendation: 'BUY',
+                confidence: 79,
+                reasoning: 'Content strategy and global expansion drive subscriber growth.',
+                wordCloud: [
+                    ['netflix', 65], ['streaming', 60], ['content', 55], ['subscribers', 50], ['original', 45],
+                    ['series', 42], ['movies', 38], ['global', 35], ['competition', 32], ['password', 30],
+                    ['ads', 28], ['revenue', 25], ['binge', 22], ['entertainment', 20], ['platform', 18]
+                ],
+                socialMedia: {
+                    twitter: { positive: 140, negative: 45 },
+                    reddit: { positive: 115, negative: 40 },
+                    linkedin: { positive: 80, negative: 25 },
+                    facebook: { positive: 70, negative: 35 }
+                },
+                economicImpact: [3.9, 3.6, 3.8, 3.7, 4.1],
+                volumeSentiment: [
+                    { x: 1200000, y: 3.8 }, { x: 1500000, y: 4.0 }, { x: 1100000, y: 3.7 },
+                    { x: 1700000, y: 4.1 }, { x: 1300000, y: 3.9 }, { x: 1400000, y: 3.8 },
+                    { x: 1600000, y: 4.0 }, { x: 1250000, y: 3.8 }, { x: 1450000, y: 3.9 }
+                ]
+            },
+            'AMD': {
+                name: 'Advanced Micro Devices',
+                price: 142.85,
+                previousClose: 140.30,
+                overallSentiment: 4.0,
+                socialSentiment: 3.9,
+                newsSentiment: 4.1,
+                economicSentiment: 3.8,
+                recommendation: 'BUY',
+                confidence: 81,
+                reasoning: 'Strong CPU and GPU competition with Intel and NVIDIA drives growth.',
+                wordCloud: [
+                    ['AMD', 60], ['ryzen', 55], ['radeon', 50], ['CPU', 45], ['GPU', 42],
+                    ['gaming', 38], ['datacenter', 35], ['EPYC', 32], ['competition', 30], ['performance', 28],
+                    ['intel', 25], ['processors', 22], ['chipset', 20], ['architecture', 18], ['innovation', 15]
+                ],
+                socialMedia: {
+                    twitter: { positive: 135, negative: 40 },
+                    reddit: { positive: 125, negative: 35 },
+                    linkedin: { positive: 90, negative: 25 },
+                    facebook: { positive: 65, negative: 30 }
+                },
+                economicImpact: [4.0, 3.7, 3.9, 3.8, 4.2],
+                volumeSentiment: [
+                    { x: 2200000, y: 3.9 }, { x: 2600000, y: 4.1 }, { x: 2000000, y: 3.8 },
+                    { x: 2900000, y: 4.2 }, { x: 2400000, y: 4.0 }, { x: 2500000, y: 3.9 },
+                    { x: 2700000, y: 4.1 }, { x: 2100000, y: 3.8 }, { x: 2350000, y: 4.0 }
+                ]
+            },
+            'WIT': {
+                name: 'Wipro Ltd.',
+                price: 5.85,
+                previousClose: 5.78,
+                overallSentiment: 3.7,
+                socialSentiment: 3.5,
+                newsSentiment: 3.8,
+                economicSentiment: 3.8,
+                recommendation: 'HOLD',
+                confidence: 72,
+                reasoning: 'IT services growth offset by competitive pressures in global markets.',
+                wordCloud: [
+                    ['wipro', 55], ['IT services', 50], ['consulting', 45], ['digital', 42], ['transformation', 38],
+                    ['outsourcing', 35], ['technology', 32], ['india', 30], ['enterprise', 28], ['cloud', 25],
+                    ['automation', 22], ['software', 20], ['global', 18], ['clients', 15], ['innovation', 12]
+                ],
+                socialMedia: {
+                    twitter: { positive: 80, negative: 35 },
+                    reddit: { positive: 65, negative: 30 },
+                    linkedin: { positive: 95, negative: 20 },
+                    facebook: { positive: 50, negative: 25 }
+                },
+                economicImpact: [3.7, 3.6, 3.5, 3.9, 3.8],
+                volumeSentiment: [
+                    { x: 180000, y: 3.6 }, { x: 220000, y: 3.8 }, { x: 160000, y: 3.5 },
+                    { x: 250000, y: 3.9 }, { x: 200000, y: 3.7 }, { x: 210000, y: 3.7 },
+                    { x: 240000, y: 3.8 }, { x: 190000, y: 3.6 }, { x: 230000, y: 3.7 }
+                ]
+            },
+            'HDB': {
+                name: 'HDFC Bank ADR',
+                price: 62.40,
+                previousClose: 61.80,
+                overallSentiment: 4.0,
+                socialSentiment: 3.8,
+                newsSentiment: 4.1,
+                economicSentiment: 4.0,
+                recommendation: 'BUY',
+                confidence: 84,
+                reasoning: 'Leading Indian private bank with strong digital banking initiatives.',
+                wordCloud: [
+                    ['HDFC', 60], ['banking', 55], ['india', 50], ['digital', 45], ['loans', 42],
+                    ['deposits', 38], ['fintech', 35], ['credit', 32], ['retail', 30], ['corporate', 28],
+                    ['growth', 25], ['technology', 22], ['mobile', 20], ['payments', 18], ['financial', 15]
+                ],
+                socialMedia: {
+                    twitter: { positive: 110, negative: 30 },
+                    reddit: { positive: 85, negative: 25 },
+                    linkedin: { positive: 120, negative: 15 },
+                    facebook: { positive: 75, negative: 20 }
+                },
+                economicImpact: [4.0, 3.9, 3.8, 4.1, 3.9],
+                volumeSentiment: [
+                    { x: 280000, y: 3.9 }, { x: 340000, y: 4.1 }, { x: 250000, y: 3.8 },
+                    { x: 380000, y: 4.2 }, { x: 310000, y: 4.0 }, { x: 320000, y: 3.9 },
+                    { x: 360000, y: 4.1 }, { x: 270000, y: 3.8 }, { x: 330000, y: 4.0 }
+                ]
+            }
+        };
+
+        let currentCharts = {};
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('Dashboard loading...');
+            selectStock('AAPL', 'Apple Inc.', 175.50, 174.20);
+
+            // Search functionality
+            document.getElementById('searchInput').addEventListener('input', function (e) {
+                const searchTerm = e.target.value.toLowerCase();
+                const buttons = document.querySelectorAll('.stock-btn');
+
+                buttons.forEach(button => {
+                    const text = button.textContent.toLowerCase();
+                    if (text.includes(searchTerm)) {
+                        button.style.display = 'block';
+                    } else {
+                        button.style.display = 'none';
+                    }
+                });
+            });
+        });
+
+        function selectStock(ticker, name, price, previousClose) {
+            console.log('Selecting stock:', ticker);
+
+            // Update active button
+            document.querySelectorAll('.stock-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.closest('.stock-btn').classList.add('active');
+
+            const data = stockData[ticker];
+            if (!data) return;
+
+            // Update header
+            document.getElementById('stockName').textContent = `${data.name} (${ticker})`;
+            document.getElementById('stockPrice').textContent = `$${data.price}`;
+
+            const change = data.price - data.previousClose;
+            const changePercent = ((change / data.previousClose) * 100).toFixed(2);
+            const changeClass = change >= 0 ? 'bg-success' : 'bg-danger';
+            const changeSign = change >= 0 ? '+' : '';
+
+            document.getElementById('stockChange').textContent = `${changeSign}$${change.toFixed(2)} (${changeSign}${changePercent}%)`;
+            document.getElementById('stockChange').className = `badge ${changeClass}`;
+
+            // Update metrics
+            document.getElementById('overallSentiment').textContent = `${data.overallSentiment}/5`;
+            document.getElementById('socialSentiment').textContent = `${data.socialSentiment}/5`;
+            document.getElementById('newsSentiment').textContent = `${data.newsSentiment}/5`;
+            document.getElementById('economicSentiment').textContent = `${data.economicSentiment}/5`;
+
+            // Update recommendation
+            document.getElementById('recommendation').textContent = data.recommendation;
+            document.getElementById('confidence').textContent = `${data.confidence}%`;
+            document.getElementById('reasoning').textContent = data.reasoning;
+
+            const recElement = document.getElementById('recommendation');
+            recElement.className = 'recommendation-badge ' +
+                (data.recommendation === 'BUY' ? 'buy-badge' :
+                    data.recommendation === 'SELL' ? 'sell-badge' : 'hold-badge');
+
+            // Update charts
+            updateCharts(ticker, data);
+        }
+
+        function updateCharts(ticker, data) {
+            // Destroy existing charts
+            Object.values(currentCharts).forEach(chart => {
+                if (chart) chart.destroy();
+            });
+            currentCharts = {};
+
+            // Sentiment Trend Chart
+            const trendCtx = document.getElementById('sentimentTrendChart');
+            if (trendCtx) {
+                currentCharts.trend = new Chart(trendCtx, {
+                    type: 'line',
+                    data: {
+                        labels: ['2 weeks ago', '10 days ago', '1 week ago', '5 days ago', '3 days ago', 'Yesterday', 'Today'],
+                        datasets: [{
+                            label: 'Overall Sentiment',
+                            data: generateTrendData(data.overallSentiment),
+                            borderColor: '#d2691e',
+                            backgroundColor: 'rgba(210, 105, 30, 0.1)',
+                            tension: 0.4,
+                            fill: true,
+                            borderWidth: 3
+                        }, {
+                            label: 'Social Media',
+                            data: generateTrendData(data.socialSentiment),
+                            borderColor: '#ff8c00',
+                            backgroundColor: 'rgba(255, 140, 0, 0.1)',
+                            tension: 0.4,
+                            borderWidth: 2
+                        }, {
+                            label: 'News Sentiment',
+                            data: generateTrendData(data.newsSentiment),
+                            borderColor: '#ffa500',
+                            backgroundColor: 'rgba(255, 165, 0, 0.1)',
+                            tension: 0.4,
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                labels: { color: '#f5deb3' }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 5,
+                                ticks: { color: '#f5deb3' },
+                                grid: { color: 'rgba(210, 105, 30, 0.2)' }
+                            },
+                            x: {
+                                ticks: { color: '#f5deb3' },
+                                grid: { color: 'rgba(210, 105, 30, 0.2)' }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // News Sources Chart
+            const newsCtx = document.getElementById('newsSourcesChart');
+            if (newsCtx) {
+                currentCharts.news = new Chart(newsCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Reuters', 'Bloomberg', 'Yahoo Finance', 'MarketWatch', 'CNBC', 'Others'],
+                        datasets: [{
+                            data: [25, 20, 18, 15, 12, 10],
+                            backgroundColor: ['#d2691e', '#ff8c00', '#ffa500', '#daa520', '#b8860b', '#cd853f'],
+                            borderWidth: 2,
+                            borderColor: '#2c1810'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { color: '#f5deb3' }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Social Media Chart
+            const socialCtx = document.getElementById('socialMediaChart');
+            if (socialCtx) {
+                const socialData = data.socialMedia || {
+                    twitter: { positive: 150, negative: 50 },
+                    reddit: { positive: 120, negative: 40 },
+                    linkedin: { positive: 80, negative: 20 },
+                    facebook: { positive: 60, negative: 30 }
+                };
+
+                currentCharts.social = new Chart(socialCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Twitter', 'Reddit', 'LinkedIn', 'Facebook'],
+                        datasets: [{
+                            label: 'Positive',
+                            data: [
+                                socialData.twitter.positive,
+                                socialData.reddit.positive,
+                                socialData.linkedin.positive,
+                                socialData.facebook.positive
+                            ],
+                            backgroundColor: '#228b22'
+                        }, {
+                            label: 'Negative',
+                            data: [
+                                socialData.twitter.negative,
+                                socialData.reddit.negative,
+                                socialData.linkedin.negative,
+                                socialData.facebook.negative
+                            ],
+                            backgroundColor: '#b22222'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                labels: { color: '#f5deb3' }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                stacked: true,
+                                ticks: { color: '#f5deb3' },
+                                grid: { color: 'rgba(210, 105, 30, 0.2)' }
+                            },
+                            y: {
+                                stacked: true,
+                                ticks: { color: '#f5deb3' },
+                                grid: { color: 'rgba(210, 105, 30, 0.2)' }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Economic Events Chart
+            const economicCtx = document.getElementById('economicEventsChart');
+            if (economicCtx) {
+                const economicData = data.economicImpact || [3.2, 4.1, 2.8, 3.7, 3.5];
+
+                currentCharts.economic = new Chart(economicCtx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['GDP', 'Inflation', 'Interest Rates', 'Employment', 'Market Volatility'],
+                        datasets: [{
+                            label: 'Impact Score',
+                            data: economicData,
+                            borderColor: '#ff8c00',
+                            backgroundColor: 'rgba(255, 140, 0, 0.2)',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#d2691e',
+                            pointBorderColor: '#ff8c00',
+                            pointRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                labels: { color: '#f5deb3' }
+                            }
+                        },
+                        scales: {
+                            r: {
+                                beginAtZero: true,
+                                max: 5,
+                                ticks: {
+                                    color: '#f5deb3',
+                                    backdropColor: 'transparent'
+                                },
+                                grid: {
+                                    color: 'rgba(210, 105, 30, 0.3)'
+                                },
+                                pointLabels: {
+                                    color: '#f5deb3'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Volume vs Sentiment Chart
+            const volumeCtx = document.getElementById('volumeSentimentChart');
+            if (volumeCtx) {
+                const volumeData = data.volumeSentiment || [
+                    { x: 1200000, y: 3.2 }, { x: 1800000, y: 3.8 }, { x: 950000, y: 2.9 },
+                    { x: 2100000, y: 4.1 }, { x: 1600000, y: 3.5 }, { x: 1350000, y: 3.1 },
+                    { x: 2300000, y: 4.3 }
+                ];
+
+                currentCharts.volume = new Chart(volumeCtx, {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'Volume vs Sentiment',
+                            data: volumeData,
+                            backgroundColor: '#d2691e',
+                            borderColor: '#ff8c00',
+                            borderWidth: 1,
+                            pointRadius: 6,
+                            pointHoverRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                labels: { color: '#f5deb3' }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Trading Volume',
+                                    color: '#f5deb3'
+                                },
+                                ticks: { color: '#f5deb3' },
+                                grid: { color: 'rgba(210, 105, 30, 0.2)' }
+                            },
+                            y: {
+                                title: {
+                                    display: true,
+                                    text: 'Sentiment Score',
+                                    color: '#f5deb3'
+                                },
+                                min: 1,
+                                max: 5,
+                                ticks: { color: '#f5deb3' },
+                                grid: { color: 'rgba(210, 105, 30, 0.2)' }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Word Cloud
+            updateWordCloud(ticker, data);
+
+            // Update News
+            updateNews(ticker, data);
+
+            // Ensure AI Analysis is updated
+            updateAIAnalysis(ticker, data);
+        }
+
+        function updateWordCloud(ticker, data) {
+            const wordCloudContainer = document.getElementById('wordCloudContainer');
+            if (wordCloudContainer && typeof WordCloud !== 'undefined') {
+                // Clear previous word cloud
+                wordCloudContainer.innerHTML = '';
+
+                // Use dynamic word cloud data from stock data
+                const words = data.wordCloud || [
+                    ['bullish', 50], ['growth', 45], ['positive', 40], ['strong', 35], ['buy', 30],
+                    ['bearish', 25], ['decline', 20], ['sell', 18], ['volatile', 15], ['uncertain', 12],
+                    ['earnings', 35], ['revenue', 30], ['profit', 25], ['loss', 20], ['market', 40],
+                    ['stock', 38], ['price', 35], ['value', 30], ['investment', 28], ['trading', 25]
+                ];
+
+                WordCloud(wordCloudContainer, {
+                    list: words,
+                    gridSize: 8,
+                    weightFactor: 3,
+                    fontFamily: 'Arial, sans-serif',
+                    rotateRatio: 0.3,
+                    backgroundColor: 'transparent',
+                    minSize: 12,
+                    drawOutOfBound: false,
+                    color: function () {
+                        const colors = ['#d2691e', '#ff8c00', '#ffa500', '#daa520', '#b8860b', '#cd853f'];
+                        return colors[Math.floor(Math.random() * colors.length)];
+                    }
+                });
+            } else {
+                // Fallback if WordCloud is not available
+                if (wordCloudContainer) {
+                    wordCloudContainer.innerHTML = '<div class="text-center text-light p-4"><i class="fas fa-cloud fa-3x mb-3"></i><br>Word Cloud<br><small>Loading...</small></div>';
+                }
+            }
+        }
+
+        function updateNews(ticker, data) {
+            const newsData = {
+                'AAPL': {
+                    all: [
+                        {
+                            title: 'Apple Reports Strong Q3 Earnings Beat Expectations',
+                            description: 'Apple Inc. reported quarterly earnings that exceeded analyst expectations, driven by strong iPhone sales and services revenue growth.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'Reuters'
+                        },
+                        {
+                            title: 'Apple Announces New AI Features for iOS',
+                            description: 'The tech giant unveiled new artificial intelligence capabilities that will be integrated into the next iOS update.',
+                            date: '2025-09-19',
+                            sentiment: 'positive',
+                            source: 'Bloomberg'
+                        },
+                        {
+                            title: 'Apple Vision Pro Sales Exceed Expectations',
+                            description: 'Early sales data shows strong consumer interest in Apple\'s mixed reality headset, boosting investor confidence.',
+                            date: '2025-09-18',
+                            sentiment: 'positive',
+                            source: 'TechCrunch'
+                        },
+                        {
+                            title: 'Supply Chain Concerns Impact Apple Stock',
+                            description: 'Analysts express concerns about potential supply chain disruptions affecting Apple\'s production capabilities.',
+                            date: '2025-09-17',
+                            sentiment: 'negative',
+                            source: 'MarketWatch'
+                        }
+                    ]
+                },
+                'MSFT': {
+                    all: [
+                        {
+                            title: 'Microsoft Azure Revenue Surges 30% Year-over-Year',
+                            description: 'Microsoft\'s cloud computing division continues to show strong growth, outpacing competitors in the enterprise market.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'CNBC'
+                        },
+                        {
+                            title: 'Microsoft Teams Integration with AI Copilot',
+                            description: 'New AI-powered features in Microsoft Teams are driving enterprise adoption and productivity gains.',
+                            date: '2025-09-19',
+                            sentiment: 'positive',
+                            source: 'Forbes'
+                        },
+                        {
+                            title: 'Microsoft Gaming Division Shows Strong Performance',
+                            description: 'Xbox Game Pass subscriptions and gaming revenue continue to grow, supporting overall company performance.',
+                            date: '2025-09-18',
+                            sentiment: 'positive',
+                            source: 'GameSpot'
+                        }
+                    ]
+                },
+                'GOOG': {
+                    all: [
+                        {
+                            title: 'Google Search Algorithm Update Impacts Ad Revenue',
+                            description: 'Recent changes to Google\'s search algorithm have led to mixed results in advertising performance metrics.',
+                            date: '2025-09-20',
+                            sentiment: 'negative',
+                            source: 'AdAge'
+                        },
+                        {
+                            title: 'Alphabet Invests Heavily in AI Research',
+                            description: 'Google parent company announces significant investment in artificial intelligence research and development.',
+                            date: '2025-09-19',
+                            sentiment: 'positive',
+                            source: 'Wired'
+                        },
+                        {
+                            title: 'YouTube Premium Subscriber Growth Slows',
+                            description: 'YouTube\'s premium subscription service shows signs of slowing growth amid increased competition.',
+                            date: '2025-09-18',
+                            sentiment: 'negative',
+                            source: 'Variety'
+                        }
+                    ]
+                },
+                'TSLA': {
+                    all: [
+                        {
+                            title: 'Tesla Cybertruck Production Ramps Up',
+                            description: 'Tesla announces increased production capacity for the Cybertruck, meeting growing demand.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'Electrek'
+                        },
+                        {
+                            title: 'Tesla Stock Volatility Concerns Investors',
+                            description: 'Recent price swings in Tesla stock have raised concerns among institutional investors.',
+                            date: '2025-09-19',
+                            sentiment: 'negative',
+                            source: 'Financial Times'
+                        }
+                    ]
+                },
+                'TTM': {
+                    all: [
+                        {
+                            title: 'Tata Motors Electric Vehicle Strategy Gains Momentum',
+                            description: 'Tata Motors\' focus on electric vehicles in India shows promising results with increased market share.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'Economic Times'
+                        },
+                        {
+                            title: 'Tata Motors JLR Division Shows Recovery',
+                            description: 'Jaguar Land Rover sales improve in key markets, boosting overall company performance.',
+                            date: '2025-09-19',
+                            sentiment: 'positive',
+                            source: 'Reuters India'
+                        }
+                    ]
+                },
+                'INFY': {
+                    all: [
+                        {
+                            title: 'Infosys Wins Major Digital Transformation Contract',
+                            description: 'Infosys secures a multi-billion dollar contract for digital transformation services with a Fortune 500 company.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'Business Standard'
+                        },
+                        {
+                            title: 'Infosys Expands AI and Machine Learning Capabilities',
+                            description: 'The IT services giant announces new AI-powered solutions for enterprise clients.',
+                            date: '2025-09-19',
+                            sentiment: 'positive',
+                            source: 'TechCircle'
+                        }
+                    ]
+                },
+                'AMZN': {
+                    all: [
+                        {
+                            title: 'Amazon Web Services Dominates Cloud Market Share',
+                            description: 'AWS continues to lead the cloud computing market with innovative services and enterprise adoption.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'TechCrunch'
+                        },
+                        {
+                            title: 'Amazon Prime Day Sets New Sales Records',
+                            description: 'The annual shopping event generated record-breaking sales across multiple product categories.',
+                            date: '2025-09-19',
+                            sentiment: 'positive',
+                            source: 'Reuters'
+                        }
+                    ]
+                },
+                'NVDA': {
+                    all: [
+                        {
+                            title: 'NVIDIA AI Chips Drive Record Quarterly Revenue',
+                            description: 'Strong demand for AI and data center GPUs propels NVIDIA to unprecedented revenue growth.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'Bloomberg'
+                        },
+                        {
+                            title: 'NVIDIA Partners with Major Automakers for AI',
+                            description: 'New partnerships in autonomous vehicle technology expand NVIDIA\'s automotive market presence.',
+                            date: '2025-09-19',
+                            sentiment: 'positive',
+                            source: 'Automotive News'
+                        }
+                    ]
+                },
+                'META': {
+                    all: [
+                        {
+                            title: 'Meta Reality Labs Shows Promising VR Developments',
+                            description: 'New virtual reality technologies demonstrate Meta\'s commitment to the metaverse vision.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'VentureBeat'
+                        },
+                        {
+                            title: 'Meta Faces Regulatory Scrutiny in Europe',
+                            description: 'European regulators examine Meta\'s data practices and market dominance concerns.',
+                            date: '2025-09-18',
+                            sentiment: 'negative',
+                            source: 'Financial Times'
+                        }
+                    ]
+                },
+                'NFLX': {
+                    all: [
+                        {
+                            title: 'Netflix Subscriber Growth Exceeds Expectations',
+                            description: 'Strong content lineup and global expansion drive subscriber additions beyond forecasts.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'Variety'
+                        },
+                        {
+                            title: 'Netflix Invests Heavily in Original Content',
+                            description: 'Increased spending on original programming aims to differentiate from competitors.',
+                            date: '2025-09-19',
+                            sentiment: 'positive',
+                            source: 'Hollywood Reporter'
+                        }
+                    ]
+                },
+                'AMD': {
+                    all: [
+                        {
+                            title: 'AMD Ryzen Processors Gain Market Share',
+                            description: 'Latest Ryzen CPU lineup shows strong performance gains against Intel competition.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'AnandTech'
+                        },
+                        {
+                            title: 'AMD Data Center Revenue Shows Strong Growth',
+                            description: 'EPYC server processors drive significant revenue increases in enterprise market.',
+                            date: '2025-09-19',
+                            sentiment: 'positive',
+                            source: 'Data Center Knowledge'
+                        }
+                    ]
+                },
+                'WIT': {
+                    all: [
+                        {
+                            title: 'Wipro Secures Major Digital Transformation Deal',
+                            description: 'Multi-year contract with European client strengthens Wipro\'s consulting portfolio.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'Economic Times'
+                        }
+                    ]
+                },
+                'HDB': {
+                    all: [
+                        {
+                            title: 'HDFC Bank Digital Banking Platform Expansion',
+                            description: 'New digital services and mobile banking features enhance customer experience.',
+                            date: '2025-09-20',
+                            sentiment: 'positive',
+                            source: 'Business Standard'
+                        },
+                        {
+                            title: 'HDFC Bank Reports Strong Quarterly Results',
+                            description: 'Robust loan growth and improved asset quality drive strong financial performance.',
+                            date: '2025-09-19',
+                            sentiment: 'positive',
+                            source: 'Mint'
+                        }
+                    ]
+                }
+            };
+
+            const currentNews = newsData[ticker] || { all: [] };
+
+            // Update news containers
+            updateNewsContainer('allNewsContainer', currentNews.all);
+            updateNewsContainer('positiveNewsContainer', currentNews.all.filter(n => n.sentiment === 'positive'));
+            updateNewsContainer('negativeNewsContainer', currentNews.all.filter(n => n.sentiment === 'negative'));
+
+            // Update counts
+            document.getElementById('allNewsCount').textContent = currentNews.all.length;
+            document.getElementById('positiveNewsCount').textContent = currentNews.all.filter(n => n.sentiment === 'positive').length;
+            document.getElementById('negativeNewsCount').textContent = currentNews.all.filter(n => n.sentiment === 'negative').length;
+
+            // Update AI Analysis
+            updateAIAnalysis(ticker, data);
+        }
+
+        function updateNewsContainer(containerId, articles) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            if (articles.length === 0) {
+                container.innerHTML = '<p class="text-muted">No news articles available</p>';
+                return;
+            }
+
+            container.innerHTML = articles.map(article => `
+                <div class="news-article">
+                    <h6 class="text-light mb-2">${article.title}</h6>
+                    <p class="text-muted mb-2">${article.description}</p>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <small class="text-muted">
+                            <i class="fas fa-calendar me-1"></i>${article.date}
+                            <span class="ms-3">
+                                <i class="fas fa-building me-1"></i>${article.source}
+                            </span>
+                        </small>
+                        <span class="badge ${article.sentiment === 'positive' ? 'bg-success' : 'bg-danger'}">
+                            ${article.sentiment}
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function showNewsTab(tabId) {
+            // Hide all tab panes
+            document.querySelectorAll('.tab-pane').forEach(pane => {
+                pane.classList.remove('show', 'active');
+            });
+
+            // Remove active class from all nav links
+            document.querySelectorAll('.news-tabs .nav-link').forEach(link => {
+                link.classList.remove('active');
+            });
+
+            // Show the selected tab pane
+            const targetPane = document.getElementById(tabId);
+            if (targetPane) {
+                targetPane.classList.add('show', 'active');
+            }
+
+            // Add active class to the clicked nav link
+            event.target.classList.add('active');
+
+            console.log('Switched to tab:', tabId);
+        }
+
+        function updateAIAnalysis(ticker, data) {
+            // Update AI Analysis content based on selected stock
+            const aiAnalysisText = document.getElementById('aiAnalysisText');
+            const keyFactorsList = document.getElementById('keyFactorsList');
+            const riskProgressBar = document.getElementById('riskProgressBar');
+            const riskDescription = document.getElementById('riskDescription');
+
+            if (aiAnalysisText) {
+                const sentiment = data.overallSentiment;
+                let analysisText = '';
+
+                if (sentiment >= 4.0) {
+                    analysisText = `Based on comprehensive sentiment analysis, ${ticker} shows strong positive market sentiment across multiple indicators. Social media discussions are overwhelmingly bullish, news coverage is favorable, and economic factors support continued growth.`;
+                } else if (sentiment >= 3.5) {
+                    analysisText = `${ticker} demonstrates positive market sentiment with good fundamentals. While there are some mixed signals, the overall trend remains favorable with strong support from key metrics.`;
+                } else if (sentiment >= 3.0) {
+                    analysisText = `${ticker} shows mixed sentiment patterns requiring careful analysis. Market conditions are neutral with both positive and negative factors influencing investor perception.`;
+                } else {
+                    analysisText = `${ticker} faces challenging sentiment conditions with predominantly negative indicators. Investors should exercise caution and monitor developments closely.`;
+                }
+
+                aiAnalysisText.textContent = analysisText;
+            }
+
+            if (keyFactorsList) {
+                const factors = [];
+                if (data.socialSentiment >= 3.5) factors.push('Social media engagement trending positive');
+                else factors.push('Social media sentiment showing mixed signals');
+
+                if (data.newsSentiment >= 3.5) factors.push('News coverage predominantly favorable');
+                else factors.push('News coverage showing varied perspectives');
+
+                if (data.economicSentiment >= 3.5) factors.push('Economic environment supportive');
+                else factors.push('Economic factors present mixed outlook');
+
+                factors.push(`AI recommendation: ${data.recommendation} with ${data.confidence}% confidence`);
+
+                keyFactorsList.innerHTML = factors.map(factor => `<li>${factor}</li>`).join('');
+            }
+
+            if (riskProgressBar && riskDescription) {
+                let riskLevel, riskClass, riskText;
+
+                if (data.overallSentiment >= 4.0) {
+                    riskLevel = 20;
+                    riskClass = 'bg-success';
+                    riskText = 'Low risk - Strong positive indicators across all metrics';
+                } else if (data.overallSentiment >= 3.5) {
+                    riskLevel = 35;
+                    riskClass = 'bg-success';
+                    riskText = 'Low to moderate risk - Generally positive outlook';
+                } else if (data.overallSentiment >= 3.0) {
+                    riskLevel = 55;
+                    riskClass = 'bg-warning';
+                    riskText = 'Moderate risk - Mixed signals require monitoring';
+                } else if (data.overallSentiment >= 2.5) {
+                    riskLevel = 70;
+                    riskClass = 'bg-warning';
+                    riskText = 'Moderate to high risk - Negative trends emerging';
+                } else {
+                    riskLevel = 85;
+                    riskClass = 'bg-danger';
+                    riskText = 'High risk - Significant negative indicators';
+                }
+
+                riskProgressBar.style.width = riskLevel + '%';
+                riskProgressBar.className = `progress-bar ${riskClass}`;
+                riskDescription.textContent = riskText;
+            }
+        }
+
+        function generateTrendData(currentValue) {
+            const data = [];
+            let value = currentValue - 0.5 + Math.random() * 0.3;
+
+            for (let i = 0; i < 7; i++) {
+                value += (Math.random() - 0.5) * 0.4;
+                value = Math.max(1, Math.min(5, value));
+                data.push(parseFloat(value.toFixed(2)));
+            }
+
+            // Ensure last value is close to current
+            data[6] = currentValue;
+            return data;
+        }
+    </script>
+</body>
+
+</html>
